@@ -180,7 +180,7 @@ Released as **feature-complete (`v1.0.0`)** under the **Apache License 2.0**.
 
 - Inline Lucide-style SVG icons (no external icon library bundled).
 
-## 🤖 Development Disclosure
+## Development Disclosure
 
 Architected and built by **Maseer Ahamed (AHD-Dev)** using AI-assisted development workflows.
 
