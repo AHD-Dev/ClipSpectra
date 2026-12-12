@@ -5,9 +5,9 @@
   "description": "Intelligent clipboard history with instant auto-capture, smart classification, text transformers, and multi-format export.",
   "permissions": [
     "storage",
+    "unlimitedStorage",
     "contextMenus",
     "clipboardWrite",
-    "clipboardRead",
     "tabs",
     "scripting"
   ],

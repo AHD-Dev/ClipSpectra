@@ -324,10 +324,11 @@
     }
 
     .clip-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
 
     .clip-pill {
       font-size: 8.5px;
@@ -346,6 +347,10 @@
     .clip-time {
       font-size: 9.5px;
       color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
     }
 
     .clip-content {

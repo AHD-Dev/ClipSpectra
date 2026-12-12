@@ -1,4 +1,5 @@
-const MAX_HISTORY = 100;
+import { detectType } from './transformers.js';
+
 const MAX_CLIP_LENGTH = 100000;
 const MIN_GAP_MS = 100;
 
@@ -68,6 +69,7 @@ function saveToVault(rawItem) {
     const entry = {
       id: createClipId(),
       text,
+      type: detectType(text),
       url: typeof rawItem.url === 'string' ? rawItem.url : '',
       pageTitle: typeof rawItem.pageTitle === 'string' && rawItem.pageTitle.trim()
         ? rawItem.pageTitle.trim()
@@ -76,19 +78,22 @@ function saveToVault(rawItem) {
       pinned: wasPinned
     };
 
-    history.unshift(entry);
-    history = sortVaultHistory(history);
-
-    if (history.length > MAX_HISTORY) {
-      const removable = history
-        .map((item, idx) => (!item.pinned ? idx : -1))
-        .filter((idx) => idx !== -1);
-
-      if (removable.length > 0) {
-        const oldestUnpinned = removable[removable.length - 1];
-        history.splice(oldestUnpinned, 1);
+    if (wasPinned) {
+      if (history.length === 0 || entry.timestamp >= (history[0]?.timestamp || 0)) {
+        history.unshift(entry);
       } else {
-        history = history.slice(0, MAX_HISTORY);
+        history.unshift(entry);
+        history = sortVaultHistory(history);
+      }
+    } else {
+      const firstUnpinnedIndex = history.findIndex((item) => !item?.pinned);
+      if (firstUnpinnedIndex === -1) {
+        history.push(entry);
+      } else if (entry.timestamp >= (history[firstUnpinnedIndex]?.timestamp || 0)) {
+        history.splice(firstUnpinnedIndex, 0, entry);
+      } else {
+        history.unshift(entry);
+        history = sortVaultHistory(history);
       }
     }
 

@@ -46,11 +46,11 @@
 - ⚡ **Instant Multi-Event Capture:** `src/content.js` listens on `window` (`copy` and `cut` in capture + bubble phases, `Ctrl/Cmd+C`, `Ctrl/Cmd+X`, `Ctrl/Cmd+Insert`, plus a `MAIN`-world `navigator.clipboard.writeText` bridge) across standard selections, `<input>` / `<textarea>`, `contentEditable`, and open Shadow DOM elements (`100ms` dedup, `100,000`-char cap, automatic retry on `sendMessage`, and self-cleanup on extension reload).
 - 🧩 **Automatic Open-Tab Injection:** On install, startup, and page updates, `src/background.js` injects capture hooks across open HTTP/HTTPS tabs and frames via `chrome.scripting`.
 - 🖱️ **Context Menu Save:** Registers **Save to ClipSpectra Vault** (`contexts: ["selection"]`).
-- 🔒 **Browser-Isolated Local Vault (`100`-clip cap):** Stores clips locally in `chrome.storage.local` under `clipSpectraHistory` (including `url` and `pageTitle` metadata when captured) with serialized write queuing (`writeQueue`) and line-ending normalization (`\r\n` -> `\n`). No OS clipboard polling is performed—keeping Edge and Chrome vaults strictly isolated. Re-copying an existing clip updates and moves it to the top while preserving `pinned` state; trimming past `100` clips removes the oldest unpinned clip.
+- 🔒 **Browser-Isolated Unlimited Local Vault:** Stores clips locally in `chrome.storage.local` under `clipSpectraHistory` using the `unlimitedStorage` permission (including pre-computed `type`, `url`, and `pageTitle` metadata) with serialized write queuing (`writeQueue`) and line-ending normalization (`\r\n` -> `\n`). No OS clipboard polling is performed—keeping Edge and Chrome vaults strictly isolated. Re-copying an existing clip updates and moves it to the top of its pinned/unpinned section while preserving `pinned` state.
 
 ### 🧠 Classification, Search & Transforms
-- 🎯 **Smart Content Intelligence:** `detectType()` in `src/transformers.js` classifies clips as `link` (`http`, `https`, `ftp`, `mailto`, `www.`), `color` (`HEX`, comma/space `RGB/RGBA` & `HSL/HSLA`, `oklch`, `oklab`, `lch`, `lab`, `hwb`, `color()` with color swatch preview), `code`, or `text`.
-- 🔎 **Icon Filter Bar, Search & Card Actions:** Filter by `All`, `Pinned`, `Code`, `Links`, or `Colors` (with crisp inline SVG icons), search text in real time, pin/unpin, copy, delete, or open `link` clips in a new tab.
+- 🎯 **Smart Content Intelligence:** `detectType()` in `src/transformers.js` classifies clips at capture time as `link` (`http`, `https`, `ftp`, `mailto`, `www.`), `color` (`HEX`, comma/space `RGB/RGBA` & `HSL/HSLA`, `oklch`, `oklab`, `lch`, `lab`, `hwb`, `color()` with color swatch preview), `code`, or `text`.
+- 🔎 **Icon Filter Bar, Live Timestamps & Card Actions:** Filter by `All`, `Pinned`, `Code`, `Links`, or `Colors` (with crisp inline SVG icons), search text in real time with `shown / total clips` counter, view live-updating relative + formatted timestamps (with full date/time tooltip), pin/unpin, copy, delete, or open `link` clips in a new tab.
 - 🪄 **7 Live-Preview Text Transforms:** `Clean Text` (strips HTML/scripts/styles/invisible chars and decodes entities), `UPPERCASE`, `lowercase`, `Title Case`, `camelCase`, `slug-case`, and `Format JSON` (with strict validation, double-encoded JSON unwrapping, and hover live preview before copying).
 
 ### ⚙️ Settings, Themes & Export
@@ -68,7 +68,7 @@
 User copy / cut / shortcut / site Copy button (any tab or frame)
   -> content.js extracts normalized selection (100ms dedup, retries if SW waking)
   -> chrome.runtime.sendMessage({ action: "CLIP_CAPTURED" })
-  -> background.js serializes via writeQueue into chrome.storage.local (100-clip cap)
+  -> background.js detects type, serializes via writeQueue into chrome.storage.local
   -> popup.js reads clipSpectraHistory directly & batches 20 cards per scroll chunk
 ```
 
@@ -149,7 +149,7 @@ ClipSpectra/
 │   ├── content.js          # Window capture/bubble copy/cut/keydown/Shadow DOM listener
 │   ├── popup.html          # Popup UI markup & SVG filter icons
 │   ├── popup.css           # Popup dark/light styles & scrollbars
-│   ├── popup.js            # Direct vault read, 20-card batching, filters, search, transforms
+│   ├── popup.js            # Direct vault read, live timestamps, 20-card batching, filters, transforms
 │   ├── theme-init.js       # Flicker-free initial theme boot script
 │   ├── transformers.js     # detectType() classifier & 7 accurate text transforms
 │   ├── settings.html       # Settings page markup
@@ -158,7 +158,7 @@ ClipSpectra/
 │   ├── export.html         # Export page markup
 │   ├── export.css          # Export page styles
 │   └── export.js           # Clean JSON, MD, HTML, CSV, TXT, Google Docs exports
-├── manifest.json           # MV3 manifest (storage, contextMenus, clipboardRead/Write, tabs, scripting)
+├── manifest.json           # MV3 manifest (storage, unlimitedStorage, contextMenus, clipboardWrite, tabs, scripting)
 ├── LICENSE
 ├── CONTRIBUTING.md
 ├── THIRDPARTY.md

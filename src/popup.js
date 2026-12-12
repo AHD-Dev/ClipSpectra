@@ -14,6 +14,31 @@ let renderedCount = 0;
 let filteredClipsCache = [];
 let searchDebounceTimer = null;
 
+const shortDateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit'
+});
+
+const yearDateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit'
+});
+
+const fullDateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit'
+});
+
 const clipsList = document.getElementById('clips-list');
 const emptyState = document.getElementById('empty-state');
 const searchInput = document.getElementById('search-input');
@@ -48,6 +73,87 @@ function getClipType(clip) {
   }
   return clip.type;
 }
+
+function formatRelativeTime(timestamp, nowMs = Date.now()) {
+  const diffMs = Math.max(0, nowMs - timestamp);
+  const diffMin = Math.floor(diffMs / 60000);
+
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin} ${diffMin === 1 ? 'minute' : 'minutes'} ago`;
+
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} ${diffHour === 1 ? 'hour' : 'hours'} ago`;
+
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return `${diffDay} ${diffDay === 1 ? 'day' : 'days'} ago`;
+
+  const now = new Date(nowMs);
+  const past = new Date(timestamp);
+
+  let months = (now.getFullYear() - past.getFullYear()) * 12 + (now.getMonth() - past.getMonth());
+  if (now.getDate() < past.getDate()) {
+    months -= 1;
+  } else if (now.getDate() === past.getDate()) {
+    const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    const pastSec = past.getHours() * 3600 + past.getMinutes() * 60 + past.getSeconds();
+    if (nowSec < pastSec) {
+      months -= 1;
+    }
+  }
+
+  if (months >= 12) {
+    const years = Math.floor(months / 12);
+    return `${years} ${years === 1 ? 'year' : 'years'} ago`;
+  }
+
+  if (months >= 1) {
+    return `${months} ${months === 1 ? 'month' : 'months'} ago`;
+  }
+
+  const weeks = Math.floor(diffDay / 7);
+  return `${weeks} ${weeks === 1 ? 'week' : 'weeks'} ago`;
+}
+
+function formatTimeDisplay(timestamp) {
+  if (!timestamp || typeof timestamp !== 'number') return '';
+  const nowMs = Date.now();
+  const relative = formatRelativeTime(timestamp, nowMs);
+  const dateObj = new Date(timestamp);
+  const sameYear = dateObj.getFullYear() === new Date(nowMs).getFullYear();
+  const dateTimeStr = sameYear
+    ? shortDateTimeFormatter.format(dateObj)
+    : yearDateTimeFormatter.format(dateObj);
+  return `${relative} • ${dateTimeStr}`;
+}
+
+function formatFullDateTime(timestamp) {
+  if (!timestamp || typeof timestamp !== 'number') return '';
+  return fullDateTimeFormatter.format(new Date(timestamp));
+}
+
+function refreshVisibleTimestamps() {
+  if (!clipsList) return;
+  const timeEls = clipsList.querySelectorAll('.clip-time[data-ts]');
+  for (let i = 0; i < timeEls.length; i++) {
+    const el = timeEls[i];
+    const ts = Number(el.dataset.ts);
+    if (!ts) continue;
+    const nextText = formatTimeDisplay(ts);
+    if (el.textContent !== nextText) {
+      el.textContent = nextText;
+    }
+  }
+}
+
+const liveTimeTimer = setInterval(() => {
+  if (!document.hidden) {
+    refreshVisibleTimestamps();
+  }
+}, 5000);
+
+window.addEventListener('unload', () => {
+  clearInterval(liveTimeTimer);
+});
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
@@ -200,13 +306,27 @@ function computeFilteredClips() {
     if (!item || typeof item.text !== 'string') return false;
     if (searchQuery && !item.text.toLowerCase().includes(searchQuery)) return false;
 
-    const itemType = getClipType(item);
+    if (currentFilter === 'all') return true;
     if (currentFilter === 'pinned') return Boolean(item.pinned);
+
+    const itemType = getClipType(item);
     if (currentFilter === 'code') return itemType === 'code';
     if (currentFilter === 'link') return itemType === 'link';
     if (currentFilter === 'color') return itemType === 'color';
     return true;
   });
+}
+
+function updateFooterCount() {
+  if (!clipCountEl) return;
+  const total = clips.length;
+  const shown = filteredClipsCache.length;
+
+  if (currentFilter === 'all' && !searchQuery) {
+    clipCountEl.textContent = `${total} clip${total === 1 ? '' : 's'}`;
+  } else {
+    clipCountEl.textContent = `${shown} / ${total} clip${total === 1 ? '' : 's'}`;
+  }
 }
 
 function createCardElement(clip) {
@@ -224,7 +344,11 @@ function createCardElement(clip) {
 
   const time = document.createElement('span');
   time.className = 'clip-time';
-  time.textContent = formatTime(clip.timestamp);
+  if (typeof clip.timestamp === 'number') {
+    time.dataset.ts = String(clip.timestamp);
+    time.textContent = formatTimeDisplay(clip.timestamp);
+    time.title = formatFullDateTime(clip.timestamp);
+  }
 
   header.appendChild(pill);
   header.appendChild(time);
@@ -324,11 +448,8 @@ function renderNextBatch() {
 function resetAndRender() {
   if (!clipsList || !emptyState) return;
 
-  if (clipCountEl) {
-    clipCountEl.textContent = `${clips.length} clip${clips.length === 1 ? '' : 's'}`;
-  }
-
   filteredClipsCache = computeFilteredClips();
+  updateFooterCount();
   renderedCount = 0;
   clipsList.innerHTML = '';
 
@@ -545,17 +666,6 @@ async function deleteClip(id) {
   } catch {
     await chrome.storage.local.set({ clipSpectraHistory: clips });
   }
-}
-
-function formatTime(timestamp) {
-  if (!timestamp) return '';
-  const diff = Math.max(0, Date.now() - timestamp);
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
 }
 
 let toastTimer;
