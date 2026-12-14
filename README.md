@@ -5,8 +5,9 @@
 <h1 align="center">ClipSpectra</h1>
 
 <p align="center">
-  Local, offline-first clipboard vault for Chromium browsers (Edge, Chrome, Brave, Opera, Vivaldi) with instant copy capture, score-based content intelligence, live text transforms, persistent themes, and 6 structured export formats.
+  Local, offline-first <strong>browser extension</strong> and clipboard vault for Chromium browsers (Edge, Chrome, Brave, Opera, Vivaldi) with instant copy capture, score-based content intelligence, live text transforms, persistent themes, and 6 structured export formats.
 </p>
+
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.0.0-blue" alt="Version 1.0.0" />
