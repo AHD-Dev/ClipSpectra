@@ -120,6 +120,14 @@ Text with score `>= 3` is classified as `code`; otherwise `text`.
 
 ---
 
+## ⚠️ Known Limitations
+
+- **Sensitive input & retention:** ClipSpectra does not poll the OS clipboard (copies inside standalone desktop password managers are not captured unless copied/pasted on a webpage). However, there is no explicit `input[type="password"]` check, no sensitive-site exclusion list, no automatic clip expiry (TTL), and no total vault byte cap/auto-pruning (relies on `unlimitedStorage` and a 100,000-character per-clip cap).
+- **Page capture bridge:** The `MAIN`-world `navigator.clipboard.writeText` hook (`window.__clipSpectraMainHooked`) and `window.postMessage` bridge can be detected or spoofed by scripts on visited pages.
+- **CSV formula injection:** HTML and Google Docs HTML exports escape all snippets via `escapeHtml()` and validate URL protocols, while CSV export uses RFC 4180 quote-escaping without prefixing leading `=`, `+`, `-`, `@`, `\t`, or `\r` characters.
+
+---
+
 ## 🛠️ Debugging
 
 - **Popup:** Right-click the extension icon and select **Inspect popup**.
